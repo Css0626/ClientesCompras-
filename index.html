@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Clientes Compras </title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+
+<html lang="es">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Registro de Clientes Compacto</title>
+
+    <style>
+
+        :root {
+
+            --primary: #25d366;
+
+            --primary-dark: #128c7e;
+
+            --bg: #f0f2f5;
+
+            --white: #ffffff;
+
+            --danger: #d9534f;
+
+            --edit: #f0ad4e;
+
+            --highlight: #d1ecf1;
+
+            --save: #0275d8;
+
+        }
+
+        body {
+
+            font-family: 'Segoe UI', sans-serif;
+
+            background-color: var(--bg);
+
+            margin: 0;
+
+            padding: 10px;
+
+            display: flex;
+
+            justify-content: center;
+
+        }
+
+        .container {
+
+            width: 100%;
+
+            max-width: 600px; /* Más angosto para evitar scroll */
+
+            background: var(--white);
+
+            padding: 20px;
+
+            border-radius: 15px;
+
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+
+        }
+
+        h2 { text-align: center; color: var(--primary-dark); margin-bottom: 15px; }
+
+        /* Formulario uno debajo del otro */
+
+        .form-section {
+
+            display: flex;
+
+            flex-direction: column;
+
+            gap: 10px;
+
+            margin-bottom: 20px;
+
+            background: #f9f9f9;
+
+            padding: 15px;
+
+            border-radius: 10px;
+
+        }
+
+        .input-row {
+
+            display: flex;
+
+            gap: 10px;
+
+        }
+
+        .input-row input { flex: 1; }
+
+        input {
+
+            padding: 12px;
+
+            border: 1px solid #ccc;
+
+            border-radius: 8px;
+
+            font-size: 16px; /* Evita zoom automático en móviles */
+
+        }
+
+        .btn {
+
+            cursor: pointer;
+
+            border: none;
+
+            border-radius: 8px;
+
+            padding: 10px 15px;
+
+            font-weight: bold;
+
+            color: white;
+
+            transition: 0.2s;
+
+        }
+
+        .btn-add { background: var(--primary); white-space: nowrap; }
+
+        .btn-save-all { background: var(--save); width: 100%; margin-bottom: 15px; }
+
+        .search-input { width: 100%; padding: 12px; border: 2px solid #eee; border-radius: 8px; margin-bottom: 15px; box-sizing: border-box; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+
+        th { background: #eee; padding: 10px; text-align: left; cursor: pointer; }
+
+        td { padding: 10px; border-bottom: 1px solid #f0f0f0; }
+
+        .fila-marcada { background-color: var(--highlight) !important; }
+
+        .nombre-col { cursor: pointer; font-weight: bold; display: block; }
+
+        /* Estilo de tilde acumulada */
+
+        .check-display { 
+
+            color: var(--primary); 
+
+            font-weight: bold; 
+
+            font-size: 1.1rem;
+
+        }
+
+        .actions { display: flex; gap: 5px; }
+
+        .btn-sm { padding: 6px 8px; font-size: 12px; }
+
+        .btn-check { background: #e7f9ed; color: var(--primary); border: 1px solid var(--primary); }
+
+        .btn-edit { background: var(--edit); }
+
+        .btn-delete { background: var(--danger); }
+
+        .btn-reset { background: #6c757d; margin-top: 20px; width: 100%; opacity: 0.6; }
+
+    </style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+    <h2>📋 Mis Clientes</h2>
+
+    <div class="form-section">
+
+        <input type="text" id="nombre" placeholder="Nombre de la persona">
+
+        <div class="input-row">
+
+            <input type="text" id="telefono" placeholder="WhatsApp / Teléfono">
+
+            <button class="btn btn-add" onclick="agregarOEditar()" id="btn-principal">Aceptar</button>
+
+        </div>
+
+    </div>
+
+    <input type="text" id="buscador" class="search-input" placeholder="🔍 Buscar nombre o número..." onkeyup="renderizar()">
+
+    <button class="btn btn-save-all" onclick="forzarGuardado()">💾 GUARDAR CAMBIOS</button>
+
+    <table>
+
+        <thead>
+
+            <tr>
+
+                <th onclick="ordenar('nombre')">Cliente ↕</th>
+
+                <th onclick="ordenar('compras')">Tildes ↕</th>
+
+                <th>Acciones</th>
+
+            </tr>
+
+        </thead>
+
+        <tbody id="listaCuerpo"></tbody>
+
+    </table>
+
+    <button class="btn btn-reset" onclick="reiniciarTodo()">Reiniciar Todo</button>
+
+</div>
+
+<script>
+
+    let clientes = JSON.parse(localStorage.getItem('clientes_db')) || [];
+
+    let editandoId = null;
+
+    let direccionesOrden = { nombre: true, compras: false };
+
+    function forzarGuardado() {
+
+        localStorage.setItem('clientes_db', JSON.stringify(clientes));
+
+        alert("✅ Datos guardados.");
+
+        renderizar();
+
+    }
+
+    function autoGuardado() {
+
+        localStorage.setItem('clientes_db', JSON.stringify(clientes));
+
+        renderizar();
+
+    }
+
+    function agregarOEditar() {
+
+        const nom = document.getElementById('nombre').value;
+
+        const tel = document.getElementById('telefono').value;
+
+        if (!nom || !tel) return;
+
+        if (editandoId !== null) {
+
+            const i = clientes.findIndex(c => c.id === editandoId);
+
+            clientes[i].nombre = nom;
+
+            clientes[i].telefono = tel;
+
+            editandoId = null;
+
+            document.getElementById('btn-principal').innerText = "Aceptar";
+
+        } else {
+
+            clientes.push({
+
+                id: Date.now(),
+
+                nombre: nom,
+
+                telefono: tel,
+
+                compras: 0,
+
+                marcado: false
+
+            });
+
+        }
+
+        document.getElementById('nombre').value = '';
+
+        document.getElementById('telefono').value = '';
+
+        autoGuardado();
+
+    }
+
+    function toggleMarcado(id) {
+
+        const i = clientes.findIndex(c => c.id === id);
+
+        clientes[i].marcado = !clientes[i].marcado;
+
+        autoGuardado();
+
+    }
+
+    function sumarCompra(id) {
+
+        const i = clientes.findIndex(c => c.id === id);
+
+        clientes[i].compras++;
+
+        autoGuardado();
+
+    }
+
+    function borrar(id) {
+
+        if(confirm("¿Eliminar?")) {
+
+            clientes = clientes.filter(c => c.id !== id);
+
+            autoGuardado();
+
+        }
+
+    }
+
+    function prepararEdicion(id) {
+
+        const c = clientes.find(c => c.id === id);
+
+        document.getElementById('nombre').value = c.nombre;
+
+        document.getElementById('telefono').value = c.telefono;
+
+        document.getElementById('btn-principal').innerText = "Guardar";
+
+        editandoId = id;
+
+    }
+
+    function ordenar(campo) {
+
+        clientes.sort((a, b) => {
+
+            let valA = (typeof a[campo] === 'string') ? a[campo].toLowerCase() : a[campo];
+
+            let valB = (typeof b[campo] === 'string') ? b[campo].toLowerCase() : b[campo];
+
+            return direccionesOrden[campo] ? (valA > valB ? 1 : -1) : (valA < valB ? 1 : -1);
+
+        });
+
+        direccionesOrden[campo] = !direccionesOrden[campo];
+
+        renderizar();
+
+    }
+
+    function reiniciarTodo() {
+
+        if(confirm("¿Borrar todo?")) {
+
+            clientes = [];
+
+            localStorage.removeItem('clientes_db');
+
+            renderizar();
+
+        }
+
+    }
+
+    function renderizar() {
+
+        const cuerpo = document.getElementById('listaCuerpo');
+
+        const busqueda = document.getElementById('buscador').value.toLowerCase();
+
+        cuerpo.innerHTML = '';
+
+        const filtrados = clientes.filter(c => 
+
+            c.nombre.toLowerCase().includes(busqueda) || 
+
+            c.telefono.toLowerCase().includes(busqueda)
+
+        );
+
+        filtrados.forEach(c => {
+
+            cuerpo.innerHTML += `
+
+                <tr class="${c.marcado ? 'fila-marcada' : ''}">
+
+                    <td>
+
+                        <span class="nombre-col" onclick="toggleMarcado(${c.id})">${c.nombre}</span>
+
+                        <small style="color: #666;">${c.telefono}</small>
+
+                    </td>
+
+                    <td class="check-display">
+
+                        ✔ (${c.compras})
+
+                    </td>
+
+                    <td class="actions">
+
+                        <button class="btn btn-sm btn-check" onclick="sumarCompra(${c.id})">+1</button>
+
+                        <button class="btn btn-sm btn-edit" onclick="prepararEdicion(${c.id})">✎</button>
+
+                        <button class="btn btn-sm btn-delete" onclick="borrar(${c.id})">🗑</button>
+
+                    </td>
+
+                </tr>
+
+            `;
+
+        });
+
+    }
+
+    renderizar();
+
+</script>
+
+</body>
+
+</html>
+    
+  </body>
+  
+</html>
